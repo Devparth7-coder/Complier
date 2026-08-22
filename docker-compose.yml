@@ -1,0 +1,54 @@
+name: aura
+services:
+  web:
+    build: {context: ./apps/web, args: {NEXT_PUBLIC_API_URL: /api}}
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    ports: ["3000:3000"]
+    depends_on: {api: {condition: service_healthy}}
+    networks: [frontend, sovereign]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://aura:${POSTGRES_PASSWORD:-aura}@postgres:5432/aura
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: http://ollama:11434
+    volumes: [aura_storage:/app/storage]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      qdrant: {condition: service_started}
+    networks: [frontend, sovereign]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_DB: aura, POSTGRES_USER: aura, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-aura}"}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U aura"], interval: 10s, timeout: 5s, retries: 5}
+    networks: [sovereign]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes","--maxmemory","512mb","--maxmemory-policy","allkeys-lru"]
+    volumes: [redis_data:/data]
+    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 10s, timeout: 3s, retries: 5}
+    networks: [sovereign]
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    volumes: [qdrant_data:/qdrant/storage]
+    networks: [sovereign]
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [models]
+    volumes: [ollama_data:/root/.ollama]
+    networks: [sovereign]
+    # No model is pulled automatically. Stage and approve weights before discovery.
+networks:
+  frontend: {}
+  sovereign: {internal: true}
+volumes: {postgres_data: {}, redis_data: {}, qdrant_data: {}, ollama_data: {}, aura_storage: {}}

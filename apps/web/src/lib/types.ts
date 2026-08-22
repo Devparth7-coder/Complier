@@ -1,0 +1,4 @@
+export type View="command"|"agents"|"workflows"|"runs"|"models"|"data"|"evaluations"|"governance"|"settings";
+export type Run={id:string;name:string;workflow:string;status:"running"|"completed"|"failed"|"approval";progress:number;started:string;duration:string;tokens:number;steps:{name:string;type:string;status:string;duration?:string;detail:string}[]};
+export type Agent={id:string;name:string;description:string;model:string;tools:string[];status:string;runs:number;success:number;icon:string};
+export type Model={id:string;name:string;provider:string;type:string;status:"available"|"unreachable"|"not_configured";context:number|null;capabilities:string[];endpoint:string};
